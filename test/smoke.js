@@ -210,6 +210,14 @@ let pass = 0, fail = 0; const ok = (n, c, info) => { c ? pass++ : fail++; consol
     ok('fekvő képernyőn semmi nem takarja a táblát', L.hit.length === 0, L);
     await c12.close();
   }
+  console.log('Sérült / régi mentés (v1.5.1)');
+  {
+    const c13 = await b.newContext({ viewport: { width: 430, height: 900 } });
+    await c13.addInitScript(() => { localStorage.setItem('ps_theme', 'lila-regi'); localStorage.setItem('ps_talk', '{}'); localStorage.setItem('ps_music', 'x'); });
+    const n0 = errs.length; const R = await mk(c13); await R.click('#btnLocal'); await R.waitForTimeout(800);
+    ok('ismeretlen tárolt téma mellett is elindul a csata, hiba nélkül', errs.length === n0 && await R.evaluate(() => !document.getElementById('hud').classList.contains('hidden')), errs.slice(n0, n0 + 3));
+    await c13.close();
+  }
   ok('nincs oldal-hiba a teszt során', errs.length === 0, errs.slice(0, 3));
   await b.close(); srv.close(); console.log(`\nFüsttesztek: ${pass} sikeres, ${fail} hibás`); process.exit(fail ? 1 : 0);
 })();
