@@ -22,6 +22,9 @@ Fehér · Fekete · Vörös · Arany (mindenki a sajátját választja; azonos v
 - A győztes királyát megkoronázzák; a vesztes seregét **sárkány** elégeti, **hóhér** lefejezi, vagy egymást **nyakon szúrják**.
 - Döntetlennél a **Fekete Halál** visz el mindenkit.
 
+## v1.5.1 – hibajavítás
+- **Javítva:** ha a tárolt seregszín ismeretlen volt (sérült tárhely, vagy egy régebbi/újabb verzió más színnevet mentett), a menü és a csata hibával állt meg („Cannot read properties of undefined (reading 'id')”). Most ilyenkor a fehér sereg az alapértelmezett. Új füstteszt: „Sérült / régi mentés”.
+
 ## v1.5.0 – Ácsolt Vár
 - **Fából, paraszti kivitelű menü:** gyalult deszkalap valódi faerezettel (rajzolt zajtextúra, nincs képfájl), faragott keret, kovácsoltvas sarokvasalás; a kártyák kiszögezett, enyhén ferde pergamen-hirdetmények; a gombok deszkalapok vasszegekkel és beégetett felirattal, nyomásra besüppednek; a választók fából, a kiválasztott sötétre égetve; a mezők fába vájt pergamenrések; a seregszínek festett fakorongok. Ugyanez a stílus a váróteremben, az eredmény- és az átváltozás-ablakban.
 
