@@ -32,21 +32,45 @@
       for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) g.fillRect(off + c * px, off + r * px, px, px);
     } catch (e) { console.warn('QR', e); }
   }
-  const APP_V = '0.9.8'; let deferredInstall = null, swReg = null, newWorker = null;
+  const APP_V = '1.5.1'; let deferredInstall = null, swReg = null, newWorker = null;
   const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
   function showUpdateBanner(txt) {
     if ($('updBanner')) return; const d = document.createElement('div'); d.id = 'updBanner'; d.innerHTML = '<span></span><button>Betöltöm!</button>'; d.firstChild.textContent = txt; d.lastChild.onclick = applyUpdate; document.body.appendChild(d);
   }
+  /* ---------- Automatikus frissítés ----------
+     Új kiadásnál (version.json vagy új service worker) magától betölti, ha épp nincs folyamatban csata;
+     csata közben megvárja, amíg a játékos a várba (menübe) tér vagy új csatát kezd. Hurokvédelem: ugyanarra a verzióra 10 percen belül csak egyszer próbál. */
+  let pendingVer = null, lastCheck = 0;
+  const autoOn = () => store.get('ps_autoupd') !== '0';
+  const inBattle = () => !!G.mode && !G.over;
   async function applyUpdate() {
-    try { if (swReg && swReg.waiting) swReg.waiting.postMessage('skip'); const ks = await caches.keys(); await Promise.all(ks.filter(k => k.startsWith('parasztsakk-')).map(k => caches.delete(k))); if (swReg) await swReg.unregister(); } catch (e) { /* nincs SW */ }
+    if (window.__applyUpdateHook) return window.__applyUpdateHook();       // teszthez
+    try {
+      const files = ['index.html', 'style.css', 'version.json', 'sw.js'].concat([...document.scripts].map(sc => sc.getAttribute('src')).filter(Boolean));
+      await Promise.all(files.map(f => fetch(f, { cache: 'reload' }).catch(() => {})));      // a böngésző HTTP-gyorsítótára se adja a régit
+      if (swReg && swReg.waiting) swReg.waiting.postMessage('skip'); const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); if (swReg) await swReg.unregister();
+    } catch (e) { /* nincs SW / hálózat */ }
     location.reload();
   }
+  function updateFound(ver) {
+    pendingVer = ver || pendingVer || 'új';
+    if (!autoOn()) { showUpdateBanner('Új kiadás érkezett, jó uram: v' + pendingVer + '!'); return; }
+    let tried = {}; try { tried = JSON.parse(store.get('ps_upd_try') || '{}'); } catch (e) { /* */ }
+    if (tried.v === pendingVer && Date.now() - tried.t < 600000) { showUpdateBanner('Új kiadás: v' + pendingVer + ' – a betöltés nem sikerült, próbáld újra!'); return; }
+    if (inBattle()) { showUpdateBanner('Új kiadás (v' + pendingVer + '): a csata után magától betöltöm.'); return; }
+    store.set('ps_upd_try', JSON.stringify({ v: pendingVer, t: Date.now() }));
+    UI.toast('Új kiadás: v' + pendingVer + ' – betöltöm…'); setTimeout(applyUpdate, 1500);
+  }
+  /** a csata után (menübe lépéskor, új csata indításakor) a függő frissítés betöltése; igaz, ha frissít */
+  function updateIfPending() { if (!pendingVer || !autoOn()) return false; updateFound(pendingVer); return !inBattle(); }
+  window.__updState = () => ({ pendingVer, auto: autoOn() }); window.__checkUpdate = m => checkUpdate(m);
   async function checkUpdate(manual) {
+    lastCheck = Date.now();
     const btn = $('btnUpdate'), line = $('verLine'); if (manual) { btn.disabled = true; btn.textContent = 'A hírnök lován vágtat…'; }
     try {
       const r = await fetch('version.json?_=' + Date.now(), { cache: 'no-store' }); const j = await r.json();
       if (swReg) { try { await swReg.update(); } catch (e) { /* hálózat */ } }
-      if (j.version && j.version !== APP_V) { line.textContent = 'Új kiadás érkezett: v' + j.version + ' ' + (j.name || '') + ' (nálad: v' + APP_V + ')'; showUpdateBanner('Új kiadás érkezett, jó uram: v' + j.version + '!'); if (manual) { btn.textContent = 'Töltsd be az újat!'; btn.disabled = false; btn.onclick = applyUpdate; } }
+      if (j.version && j.version !== APP_V) { line.textContent = 'Új kiadás érkezett: v' + j.version + ' ' + (j.name || '') + ' (nálad: v' + APP_V + ')'; if (manual) { btn.textContent = 'Töltsd be az újat!'; btn.disabled = false; btn.onclick = applyUpdate; } else updateFound(j.version); }
       else { line.textContent = 'Naprakész vagy: v' + APP_V + ' „' + (j.name || '') + '"'; if (manual) { btn.textContent = 'A hírnök azt üzeni: nincs újság, uram.'; setTimeout(() => { btn.textContent = 'Hírnököt küldök: van-e új kiadás?'; btn.disabled = false; }, 2600); } }
     } catch (e) {
       line.textContent = 'Verzió: v' + APP_V + ' (a hírnök nem ért haza, nincs hálózat)'; if (manual) { btn.textContent = 'A hírnököt elfogták a rablók. Próbáld újra!'; setTimeout(() => { btn.textContent = 'Hírnököt küldök: van-e új kiadás?'; btn.disabled = false; }, 2800); }
@@ -55,19 +79,23 @@
   function initPwa() {
     $('verLine').textContent = 'Verzió: v' + APP_V; $('btnUpdate').onclick = () => checkUpdate(true);
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-      navigator.serviceWorker.register('sw.js').then(reg => { swReg = reg; reg.addEventListener('updatefound', () => { newWorker = reg.installing; if (newWorker) newWorker.addEventListener('statechange', () => { if (newWorker.state === 'installed' && navigator.serviceWorker.controller) showUpdateBanner('Új kiadás készen áll, jó uram!'); }); }); }).catch(() => {});
+      navigator.serviceWorker.register('sw.js').then(reg => { swReg = reg; reg.addEventListener('updatefound', () => { newWorker = reg.installing; if (newWorker) newWorker.addEventListener('statechange', () => { if (newWorker.state === 'installed' && navigator.serviceWorker.controller) updateFound(); }); }); }).catch(() => {});
     }
     window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; if (!isStandalone()) $('btnInstall').classList.remove('hidden'); });
     $('btnInstall').onclick = async () => { if (!deferredInstall) return; deferredInstall.prompt(); try { await deferredInstall.userChoice; } catch (e) { /* mégse */ } deferredInstall = null; $('btnInstall').classList.add('hidden'); };
     window.addEventListener('appinstalled', () => { $('btnInstall').classList.add('hidden'); UI.toast('A vár a tiéd, uram!'); });
     if (/iphone|ipad|ipod/i.test(navigator.userAgent) && !isStandalone()) $('iosNote').classList.remove('hidden');
     checkUpdate(false);
+    setInterval(() => { if (!document.hidden) checkUpdate(false); }, 10 * 60000);                     // 10 percenként
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastCheck > 60000) checkUpdate(false); });   // visszatéréskor
+    $('optAutoUpd').checked = autoOn(); $('optAutoUpd').onchange = e => { store.set('ps_autoupd', e.target.checked ? '1' : '0'); if (e.target.checked && pendingVer) updateFound(pendingVer); };
   }
 
   /* ---------- Menü ---------- */
   function initMenu() {
     $('name').value = store.get('ps_name') || '';
-    myTheme = store.get('ps_theme') || 'white';
+    const savedTheme = store.get('ps_theme');
+    myTheme = THEME_IDS.includes(savedTheme) ? savedTheme : 'white';   // ismeretlen / sérült téma: alapértelmezett
     const box = $('swatches');
     for (const id of THEME_IDS) {
       const b = document.createElement('button'); b.style.background = S.THEMES[id].hex; b.title = S.THEMES[id].name; b.dataset.id = id;
@@ -85,6 +113,15 @@
     $('btnBot').onclick = () => startBot(+$('botLevel').value); $('btnLocal').onclick = startLocal;
     $('perfSeg').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.v === W.perfMode); b.onclick = () => { W.setPerf(b.dataset.v); $('perfSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); }; });
     $('optFast').onchange = e => { W.speed = e.target.checked ? 1.7 : 1; };
+    $('weatherSeg').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.v === W.weatherMode); b.onclick = () => { W.setWeather(b.dataset.v); $('weatherSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); }; });
+    $('todSeg').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.v === W.todMode); b.onclick = () => { W.setTod(b.dataset.v); $('todSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); }; });
+    $('optHaptic').checked = W.haptics; $('optHaptic').onchange = e => { W.haptics = e.target.checked; store.set('ps_haptic', W.haptics ? '1' : '0'); W.buzz(20); };
+    W.deathStyle = store.get('ps_death') || 'mixed';
+    $('deathSeg').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.v === W.deathStyle); b.onclick = () => { W.deathStyle = b.dataset.v; store.set('ps_death', b.dataset.v); $('deathSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); }; });
+    $('optVoice').checked = store.get('ps_voice') !== '0'; $('optVoice').onchange = e => { store.set('ps_voice', e.target.checked ? '1' : '0'); if (e.target.checked && !Cmd.speak('Igenis, uram!')) UI.toast('Ezen a készüléken nincs magyar felolvasó hang – a parancs felirat marad.'); };
+    $('optMusic').checked = SFX.musicOn(); $('optMusic').onchange = e => { SFX.init(); SFX.setMusic(e.target.checked); paintMusic(); };
+    $('talkSeg').querySelectorAll('button').forEach(b => { b.onclick = () => { W.setTalk(b.dataset.v); paintTalk(); }; });
+    paintTalk(); paintMusic();
     $('btnCopy').onclick = async () => { try { await navigator.clipboard.writeText(G.code); UI.toast('Jel lemásolva!'); } catch (e) { UI.toast(G.code); } };
     $('btnShare').onclick = async () => {
       const url = roomUrl(G.code);
@@ -93,15 +130,20 @@
     $('btnShareGame').onclick = () => shareGame('Parasztsakk – véres, büdös, szabályos sakk. Gyere játszani, paraszt!');
     $('btnShareRes').onclick = () => shareGame(G.mySide && G.over ? 'Parasztsakk: ' + $('resTitle').textContent + ' Gyere, mérkőzz meg velem!' : 'Parasztsakk – gyere, mérkőzz meg velem!');
     $('btnLobbyCancel').onclick = toMenu; $('btnToMenu').onclick = toMenu; $('bMenu').onclick = () => { if (G.over || confirm('Elhagyod a csatamezőt?')) toMenu(); };
-    $('btnAgain').onclick = () => { if (G.mode === 'bot') startBot(G.level); else if (G.mode === 'local') startLocal(); else toMenu(); };
+    $('btnAgain').onclick = () => { G.over = true; if (updateIfPending()) return; if (G.mode === 'bot') startBot(G.level); else if (G.mode === 'local') startLocal(); else toMenu(); };
   }
+  const TALK_NAME = { many: 'sok', few: 'kevés', off: 'csend' };
+  function paintTalk() { $('talkSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.v === W.talk)); $('bTalk').querySelector('small').textContent = 'Szó: ' + TALK_NAME[W.talk]; $('bTalk').classList.toggle('off', W.talk === 'off'); }
+  function paintMusic() { $('bMusic').classList.toggle('off', !SFX.musicOn()); $('optMusic').checked = SFX.musicOn(); }
+  /* szobakód: betűnként külön, jól olvasható kockában (a gót betű olvashatatlan volt) */
+  function showCode(code) { const el = $('lobbyCode'); el.textContent = ''; for (const ch of String(code)) { const s = document.createElement('span'); s.textContent = ch; el.appendChild(s); } el.setAttribute('aria-label', 'Szobakód: ' + String(code).split('').join(' ')); }
   function paintSw() { $('swatches').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.id === myTheme)); }
   const FUNNY = ['Pocak Pista', 'Büdös Bence', 'Sáros Sanyi', 'Kövér Kata', 'Orrfúró Ödön', 'Mókus Jóska', 'Pukizó Pál', 'Rühes Rozi', 'Csorba Gyuri', 'Kecskepásztor Kelemen'];
   const myName = () => { let n = Proto.cleanName($('name').value, ''); if (!n) { n = FUNNY[Math.floor(Math.random() * FUNNY.length)]; $('name').value = n; } store.set('ps_name', n); return n; };
   const otherTheme = t => { const o = THEME_IDS.filter(x => x !== t); return o[Math.floor(Math.random() * o.length)]; };
 
   function toMenu() {
-    cleanup(); G.mode = null; $('hud').classList.add('hidden'); show('menu'); W.idleOn = true;
+    cleanup(); G.mode = null; $('hud').classList.add('hidden'); show('menu'); W.idleOn = true; SFX.mood('menu'); keepAwake(false); SFX.rain(false); updateIfPending();
     if (!W.pieces.length) { G.chess = new Chess(); W.setup(G.chess); }
   }
   function cleanup(keepSub) { G.gen++; if (G.unsub && !keepSub) { try { G.unsub(); } catch (e) { /* */ } G.unsub = null; } G.queue = []; G.over = false; G.sel = -1; G.room = null; }
@@ -112,14 +154,14 @@
     G.chess = new Chess(); G.over = false; G.warnedBad = false;
     W.setFlip(opts.mySide === 'b');
     W.setThemes({ w: S.THEMES[opts.themeIds.w], b: S.THEMES[opts.themeIds.b] });
-    W.setup(G.chess); W.idleOn = true; W.idleT = 2;
+    W.setup(G.chess); W.idleOn = true; W.idleT = 2; logMove();
     const bottom = opts.mySide || 'w', top = bottom === 'w' ? 'b' : 'w';
     $('meName').textContent = opts.names[bottom]; $('oppName').textContent = opts.names[top];
     $('meSw').style.background = S.THEMES[opts.themeIds[bottom]].hex; $('oppSw').style.background = S.THEMES[opts.themeIds[top]].hex;
     $('bDraw').classList.toggle('hidden', opts.mode !== 'online'); $('bUndo').classList.toggle('hidden', opts.mode === 'online');
     $('bFlip').classList.toggle('hidden', opts.mode !== 'local');
-    hideAll(); $('hud').classList.remove('hidden'); updateHud();
-    SFX.init(); SFX.bell();
+    hideAll(); $('hud').classList.remove('hidden', 'moreOpen'); $('bMore').setAttribute('aria-expanded', false); updateHud();   // a „Több” fiók zárva indul (az előző csatából ne maradjon nyitva)
+    SFX.init(); SFX.bell(); SFX.mood('game'); keepAwake(true); pushBack(); W.rollWeather();
     if (opts.mode === 'bot' && G.mySide === 'b') setTimeout(botMove, 800);
   }
   function startLocal() {
@@ -141,7 +183,7 @@
       UI.toast('Vár nyitása…');
       const code = await Net.createRoom({ name: myName(), theme: myTheme, side });
       G.code = code; G.role = 'host'; store.set('ps_session', JSON.stringify({ code }));
-      $('lobbyCode').textContent = code; drawQR(code); show('lobby'); watchRoom(code);
+      showCode(code); drawQR(code); show('lobby'); $('toast').className = ''; watchRoom(code);
     } catch (e) { UI.toast(e.message || 'Hiba', 'bad'); console.error(e); }
   }
   async function joinOnline(code) {
@@ -150,7 +192,7 @@
     try {
       const r = await Net.joinRoom(code, { name: myName(), theme: myTheme });
       G.code = code; G.role = r.role; store.set('ps_session', JSON.stringify({ code }));
-      if (r.role === 'host' && !r.data.guestId) { $('lobbyCode').textContent = code; drawQR(code); show('lobby'); }
+      if (r.role === 'host' && !r.data.guestId) { showCode(code); drawQR(code); show('lobby'); $('toast').className = ''; }
       watchRoom(code);
     } catch (e) { UI.toast(e.message || 'Hiba', 'bad'); console.error(e); }
   }
@@ -220,6 +262,7 @@
         .then(ok => { if (!ok) recoverFromServer('Az ellenfél közben lépett, az állás összeigazítva'); })      // a szerver elutasította: ne maradjon eltérő állás
         .catch(e => { console.error(e); recoverFromServer('A lépést nem sikerült elküldeni, az állás összeigazítva'); });
     }
+    W.hl.hint = null; announce(m); logMove();
     updateHud(); $('hint').textContent = 'Koppints a képre: gyorsabb a mészárlás!';
     try { await W.playMove(m); } catch (e) { console.error('animáció hiba', e); W.busy = false; W.setup(G.chess); }   // az állás akkor is előrelép, ha egy animáció elbukik
     W.skip = false;
@@ -250,7 +293,7 @@
   }
   async function finish(res) {
     if (G.over) return; G.over = true; updateHud();
-    W.godOn = false; await W.playEnding(res);
+    W.godOn = false; SFX.mood(null); await W.playEnding(res); SFX.mood('menu'); keepAwake(false);
     if (G.mode === 'online') store.set('ps_session', '');
     let title, sub;
     const reasons = { checkmate: 'A király elesett.', resign: 'A másik megadta magát.', stalemate: 'Patt: a Fekete Halál döntött.', 'draw-insufficient': 'Kevés a bábu a mattolásra.', 'draw-50': 'Ötven lépés, és semmi vér.', 'draw-repetition': 'Háromszor ugyanaz a táncrend.', 'draw-agreed': 'Békét kötöttek.' };
@@ -268,7 +311,7 @@
   function select(sq) {
     G.sel = sq; W.hl.sel = sq;
     W.hl.targets = G.chess.moves().filter(m => m.from === sq).map(m => ({ sq: m.to, cap: !!m.cap })).filter((t, i, a) => a.findIndex(x => x.sq === t.sq) === i);
-    SFX.hop(); updateHud();
+    SFX.hop(); W.buzz(8); updateHud();
   }
   function deselect() { G.sel = -1; W.hl.sel = -1; W.hl.targets = []; updateHud(); }
   function onSquare(sq) {
@@ -312,7 +355,7 @@
     if (G.over) hint = ''; else if (G.mode === 'online' && !(G.room && G.room.guestId)) hint = 'Várunk az ellenfélre…';
     else if (!(G.mode === 'local' || mine)) hint = 'Az ellenfél lép – nézd a nyilat!';
     else if (G.sel >= 0) hint = 'Koppints a zöld pontra (lépés) vagy a piros célkeresztre (ütés). Máshová koppintva visszavonod.';
-    else hint = 'Koppints egy saját bábura (arany gyűrűvel jelölt).';
+    else hint = 'Koppints egy saját bábura (arany fény jelöli).';
     hel.textContent = hint;
   }
   W.selectable = sq => { try { if (!canAct()) return false; const pc = G.chess.board[sq]; if (!pc || Chess.colorOf(pc) !== G.chess.turn) return false; if (G.mySide && Chess.colorOf(pc) !== G.mySide) return false; return G.chess.moves().some(m => m.from === sq); } catch (e) { return false; } };
@@ -344,9 +387,15 @@
     c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
     c.addEventListener('wheel', e => { e.preventDefault(); const p = pos(e); W.zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, p.x, p.y); }, { passive: false });
     $('bZoom').onclick = () => W.cycleZoom();
+    $('bMore').onclick = () => { const open = !$('hud').classList.contains('moreOpen'); $('hud').classList.toggle('moreOpen', open); $('bMore').setAttribute('aria-expanded', open); };
+    $('bLog').onclick = () => { $('log').classList.toggle('hidden'); $('bLog').classList.toggle('on', !$('log').classList.contains('hidden')); logMove(); };
+    $('bHint').onclick = hint;
+    if (!Cmd.canListen) $('bVoice').classList.add('hidden'); $('bVoice').onclick = voice;
     $('bFart').onclick = () => emote('fart'); $('bNose').onclick = () => emote('nose');
     $('bUndo').onclick = takeback; $('bFlip').onclick = () => { W.setFlip(!W.flip); };
     $('bMute').onclick = () => { SFX.setMuted(!SFX.isMuted()); $('bMute').classList.toggle('off', SFX.isMuted()); };
+    $('bMusic').onclick = () => { SFX.init(); SFX.setMusic(!SFX.musicOn()); paintMusic(); UI.toast(SFX.musicOn() ? 'Szól a lant!' : 'A lantos pihen.'); };
+    $('bTalk').onclick = () => { const order = ['few', 'many', 'off'], n = order[(order.indexOf(W.talk) + 1) % 3]; W.setTalk(n); paintTalk(); UI.toast({ many: 'Fecsegő udvar', few: 'Csak a csatában szólnak', off: 'Néma udvar' }[n]); };
     $('bResign').onclick = async () => {
       if (G.over || !G.mode || !confirm('Biztosan megadod magad?')) return;
       const loser = G.mode === 'local' ? G.chess.turn : G.mySide;
@@ -361,12 +410,80 @@
       } catch (e) { UI.toast('Hiba', 'bad'); }
     };
   }
+  /* ---------- Natív érzés: ébren tartott képernyő, vissza-gomb, indítóképernyő ---------- */
+  let wake = null, wantWake = false;
+  async function keepAwake(on) {
+    wantWake = on;
+    try { if (on && !wake && navigator.wakeLock) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } else if (!on && wake) { await wake.release(); wake = null; } } catch (e) { wake = null; }
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && wantWake) keepAwake(true); });
+  /* Android vissza-gomb: előbb a nyitott fiókot / krónikát zárja, csata közben rákérdez, a menüben a böngészőé marad */
+  let backArmed = false;
+  function pushBack() { if (backArmed) return; try { history.pushState({ ps: 1 }, ''); backArmed = true; } catch (e) { /* */ } }
+  window.addEventListener('popstate', () => {
+    backArmed = false;
+    if (!G.mode) return;
+    if ($('hud').classList.contains('moreOpen')) { $('hud').classList.remove('moreOpen'); $('bMore').setAttribute('aria-expanded', false); pushBack(); return; }
+    if (!$('log').classList.contains('hidden')) { $('log').classList.add('hidden'); $('bLog').classList.remove('on'); pushBack(); return; }
+    if (G.over || confirm('Elhagyod a csatamezőt?')) toMenu(); else pushBack();
+  });
+  function splashDone() { const sp = $('splash'); if (!sp || sp.classList.contains('gone')) return; $('spBar').style.width = '100%'; sp.classList.add('gone'); setTimeout(() => sp.remove(), 600); }
+  function runSplash() {
+    const jobs = [Figures.loadExtras(), Figures.load([W.themes.w.id, W.themes.b.id, 'black'])]; let done = 0;
+    jobs.forEach(j => j.then(() => { done++; $('spBar').style.width = (30 + done * 35) + '%'; }));
+    $('spBar').style.width = '20%'; const notes = ['A vár kapui nyílnak…', 'A hóhér élezi a bárdját…', 'A bábuk felsorakoznak…'];
+    let n = 0; const iv = setInterval(() => { $('spNote').textContent = notes[++n % notes.length]; }, 900);
+    Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 6000))]).then(() => { clearInterval(iv); setTimeout(splashDone, 250); });
+  }
+
+  /* ---------- Vezényszó, tanács, hangparancs, krónika ---------- */
+  let cmdTimer = null;
+  function announce(m) {
+    const txt = Cmd.command(m), el = $('cmd'); el.textContent = txt; el.className = 'show'; clearTimeout(cmdTimer); cmdTimer = setTimeout(() => { el.className = ''; }, 2400);
+    if (store.get('ps_voice') !== '0') Cmd.speak(txt);
+    const e = W.pieceAt(m.from); if (e && W.talk === 'many') W.sayIdle(e, ['Igenis, uram!', 'Ahogy parancsolod!', 'Megyek már, megyek!', 'Hát ha muszáj…'][Math.floor(Math.random() * 4)], 1.1);
+  }
+  function logMove() {
+    if (!G.chess || $('log').classList.contains('hidden')) return;
+    const g = new Chess(), list = $('logList'); list.textContent = ''; let li = null;
+    G.chess.moveList.forEach((u, i) => {
+      const m = g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promo: u[4] || null }); if (!m) return;
+      if (i % 2 === 0) { li = document.createElement('li'); list.appendChild(li); }
+      const sp = document.createElement('span'); sp.textContent = Cmd.note(m); sp.className = m.color; li.appendChild(sp);
+    });
+    list.scrollLeft = list.scrollWidth;
+  }
+  function hint() {
+    if (!canAct()) { UI.toast('Most nem a te köröd, uram.'); return; }
+    const b = $('bHint'); b.classList.add('busy');
+    setTimeout(() => {
+      const m = Chess.bestMove(G.chess, 2); b.classList.remove('busy'); if (!m || !canAct()) return;
+      W.hl.hint = { from: m.from, to: m.to }; select(m.from);
+      const sim = G.chess.clone(); sim.make(m); m.check = sim.inCheck(); const txt = 'A tanácsos súgja: ' + Cmd.command(m);
+      $('cmd').textContent = txt; $('cmd').className = 'show hintc'; clearTimeout(cmdTimer); cmdTimer = setTimeout(() => { $('cmd').className = ''; }, 3200);
+    }, 30);
+  }
+  let rec = null;
+  function voice() {
+    if (rec) { try { rec.stop(); } catch (e) { /* */ } return; }
+    if (!canAct()) { UI.toast('Várd ki a sorod, uram!'); return; }
+    const b = $('bVoice'); b.classList.add('listening'); $('hint').textContent = 'Mondd a parancsot: „huszár f3”, „e2 e4”, „rövid sánc”…';
+    rec = Cmd.listen(r => {
+      rec = null; b.classList.remove('listening'); updateHud();
+      if (r.error) { UI.toast(r.error, 'bad'); return; }
+      let last = null;
+      for (const a of r.alts) { const p = Cmd.parseVoice(a, G.chess); if (p.move) { if (!canAct()) return; applyMove(p.move, true); return; } last = last || p.error; }
+      UI.toast((last || 'Nem értem, uram.') + ' (hallottam: „' + r.alts[0] + '”)', 'bad');
+    });
+    if (!rec) b.classList.remove('listening');
+  }
+  window.__voiceMove = t => { const p = Cmd.parseVoice(t, G.chess); if (p.move && canAct()) applyMove(p.move, true); return p; };   // teszthez
   function takeback() {
     if (!G.mode || G.mode === 'online' || W.busy || G.pumping || G.over) { UI.toast(G.mode === 'online' ? 'Online nincs visszalépés, uram.' : 'Várj, amíg véget ér a mészárlás!'); return; }
     const list = G.chess.moveList.slice(); if (!list.length) return;
     const drop = (G.mode === 'bot' && G.chess.turn === G.mySide) ? 2 : 1, keep = list.slice(0, Math.max(0, list.length - drop));
     G.gen++; G.queue = []; const g = new Chess(); for (const u of keep) g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promo: u[4] || null });
-    G.chess = g; G.sel = -1; W.hl.arrow = null; W.hl.last = [-1, -1]; W.setup(g); updateHud(); UI.toast('Az idő kereke visszaforog…'); SFX.bell();
+    G.chess = g; G.sel = -1; W.hl.arrow = null; W.hl.hint = null; W.hl.last = [-1, -1]; W.setup(g); logMove(); updateHud(); UI.toast('Az idő kereke visszaforog…'); SFX.bell();
     if (G.mode === 'bot' && g.turn !== G.mySide) setTimeout(botMove, 600);
   }
   let lastEm = 0;
@@ -379,7 +496,9 @@
 
   /* ---------- Indulás ---------- */
   window.addEventListener('DOMContentLoaded', () => {
-    W.menuMode = true; W.start($('c')); Figures.loadExtras(); initMenu(); initInput(); initPwa();
+    W.menuMode = true; W.start($('c')); runSplash(); initMenu(); initInput(); initPwa(); SFX.mood('menu');
+    document.addEventListener('contextmenu', e => { if (!/INPUT|TEXTAREA/.test(e.target.tagName)) e.preventDefault(); });   // nincs „kép mentése” menü hosszú nyomásra
+    document.addEventListener('pointerdown', () => SFX.init(), { once: true });   // a böngésző csak érintés után enged hangot: a menüzene az első koppintásra indul
     G.chess = new Chess(); W.setup(G.chess); W.idleOn = true;
     window.__G = G; // hibakereséshez
     document.addEventListener('visibilitychange', () => { if (!document.hidden) SFX.init(); });

@@ -45,10 +45,11 @@ button.big.alt{background:linear-gradient(#d8cdb0,#b3a37a);font-size:17px}
 .join{display:flex;gap:8px;align-items:stretch}.join>*{margin-top:10px}
 .join input,.join select{flex:0 0 38%}
 .join button.big{margin-top:10px;padding-left:20px;padding-right:20px}
-#code{text-transform:uppercase;text-align:center;letter-spacing:4px}
+#code{text-transform:uppercase;text-align:center;letter-spacing:4px;font-family:ui-monospace,"DejaVu Sans Mono",Menlo,Consolas,"Courier New",monospace!important;font-weight:800}
 .note{font-size:14px;margin-top:8px;font-style:italic}
 .opts{margin-top:10px;text-align:left}.opts label{display:flex;gap:8px;align-items:center;margin:4px 0}
-#lobbyCode{font:700 clamp(54px,16vw,86px) "UnifrakturCook",serif;letter-spacing:6px;color:#8a1c14;text-shadow:2px 2px 0 rgba(255,235,170,.9);margin:6px 0}
+#lobbyCode{display:flex;justify-content:center;gap:clamp(5px,1.6vw,10px);margin:10px 0 6px;user-select:all;-webkit-user-select:all}
+#lobbyCode span{display:inline-flex;align-items:center;justify-content:center;width:clamp(44px,13vw,64px);height:clamp(56px,16vw,78px);font:800 clamp(34px,10.5vw,52px)/1 ui-monospace,"DejaVu Sans Mono",Menlo,Consolas,"Courier New",monospace;color:#120a06;background:#fffaf0;border:3px solid #1c1310;border-radius:6px;box-shadow:inset 0 -4px 0 #e3cf9a,0 3px 6px rgba(0,0,0,.35)}
 .wait{margin:16px 0 4px;font-size:17px;font-style:italic}.wait span{animation:bl 1.2s infinite}.wait span:nth-child(2){animation-delay:.2s}.wait span:nth-child(3){animation-delay:.4s}
 @keyframes bl{0%,100%{opacity:.2}50%{opacity:1}}
 #promoBtns{flex-wrap:wrap;justify-content:center}#promoBtns button{flex:1 1 40%;font-size:38px;padding:8px;font-family:serif}
@@ -104,3 +105,180 @@ input,select{font-size:19px!important;color:#120a06!important}
 #toast{text-shadow:0 3px 0 #1c1310,0 0 3px #1c1310,0 0 22px rgba(0,0,0,.7);-webkit-text-stroke:2.5px #1c1310}
 .btns button small{font-size:10.5px!important;font-weight:700}
 #promoBtns button{font:700 22px/1.1 'IM Fell English',Georgia,serif!important;font-family:'UnifrakturCook','IM Fell English',serif!important;padding:14px 8px}
+
+/* olvasható értesítés (a gót betű nehezen olvasható) */
+#toast{font:700 clamp(26px,7vw,52px)/1.1 "IM Fell English",Georgia,serif;-webkit-text-stroke:1.5px #1c1310}
+
+/* ===== v1.1: felület (parancssáv, vezényszó, krónika, menükártyák) ===== */
+#hud .bottom{left:24px;right:24px;gap:8px;align-items:stretch}
+#hud .bottom .plate{align-self:flex-start}
+.bar{pointer-events:auto;background:linear-gradient(180deg,rgba(43,27,16,.86),rgba(22,14,10,.92));border:2px solid #c9a03a;border-radius:14px;padding:6px;box-shadow:0 6px 18px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,230,160,.25);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#hud .bar .btns{display:flex;gap:6px;flex-wrap:nowrap}
+#hud .bar .btns.more{display:none;flex-wrap:wrap;margin-top:6px;padding-top:6px;border-top:1px dashed rgba(217,169,53,.5)}
+#hud.moreOpen .bar .btns.more{display:flex;animation:fadein .2s}
+#hud .bar .btns button{flex:1 1 0;min-width:0;max-width:78px;width:auto;height:54px;border-radius:10px;border:2px solid #1c1310;outline:1px solid rgba(217,169,53,.7);outline-offset:-4px;background:linear-gradient(180deg,#fbeec4,#dcbc72);box-shadow:0 2px 0 #6b4a1a,0 4px 8px rgba(0,0,0,.4)}
+#hud .bar .btns.more button{flex:1 1 calc(20% - 6px);max-width:none}
+#hud .bar .btns button small{font-size:10.5px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#hud .bar .btns button.on,#hud #bMore[aria-expanded=true]{background:linear-gradient(180deg,#ffe38a,#d9a935);box-shadow:inset 0 2px 6px rgba(80,40,0,.45)}
+#hud .bar .btns button.listening{background:linear-gradient(180deg,#ffb0a0,#e0563f);animation:listen 1s ease-in-out infinite}
+@keyframes listen{0%,100%{box-shadow:0 0 0 0 rgba(255,80,50,.7)}50%{box-shadow:0 0 0 10px rgba(255,80,50,0)}}
+#hud .bar .btns button.busy svg{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+#hint{bottom:calc(env(safe-area-inset-bottom) + 140px)!important;background:rgba(22,14,10,.85);border-radius:10px}
+#hud.moreOpen #hint{bottom:calc(env(safe-area-inset-bottom) + 210px)!important}
+/* vezényszó-szalag */
+#cmd{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 104px);transform:translate(-50%,-14px);opacity:0;pointer-events:none;max-width:92%;text-align:center;
+  font:700 clamp(17px,4.8vw,24px)/1.2 "IM Fell English",Georgia,serif;color:#1c1310;padding:8px 22px;
+  background:linear-gradient(180deg,#fff6d6,#ecd394);border:2px solid #1c1310;border-radius:4px;box-shadow:0 0 0 3px #c9a03a,0 8px 18px rgba(0,0,0,.5);transition:opacity .25s,transform .25s}
+#cmd::before,#cmd::after{content:"";position:absolute;top:8px;bottom:8px;width:14px;background:#b8322a;border:2px solid #1c1310}
+#cmd::before{left:-16px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,40% 50%)}#cmd::after{right:-16px;clip-path:polygon(0 0,100% 0,60% 50%,100% 100%,0 100%)}
+#cmd.show{opacity:1;transform:translate(-50%,0)}
+#cmd.hintc{box-shadow:0 0 0 3px #5aaaff,0 8px 18px rgba(0,0,0,.5)}
+/* krónika */
+#log{position:absolute;right:30px;top:calc(env(safe-area-inset-top) + 150px);width:150px;max-height:42vh;display:flex;flex-direction:column;pointer-events:auto;
+  background:linear-gradient(180deg,rgba(251,243,214,.95),rgba(226,201,138,.95));border:2px solid #1c1310;border-radius:10px;box-shadow:0 0 0 2px #c9a03a,0 8px 20px rgba(0,0,0,.5);padding:6px 8px}
+#log h3{margin:0 0 4px;font:700 17px "UnifrakturCook","IM Fell English",serif;text-align:center;color:#8a1c14}
+#log ol{margin:0;padding:0 0 0 26px;overflow:auto;font:700 15px/1.45 "IM Fell English",Georgia,serif;color:#1c1310}
+#log li::marker{color:#8a5a2b}
+#log li span{display:inline-block;min-width:52px}
+#log li span.b{color:#5a2a6a}
+/* menü: kártyák */
+.panel{width:min(460px,100%);padding:14px 14px 18px}
+.card{background:linear-gradient(180deg,rgba(255,251,236,.7),rgba(240,222,170,.55));border:1.5px solid rgba(43,27,16,.35);border-radius:12px;padding:10px 12px 12px;margin:10px 0;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 2px 6px rgba(80,50,10,.18);text-align:left}
+.card h2{margin:0 0 4px;font:700 20px/1.2 "IM Fell English",Georgia,serif;color:#8a1c14;display:flex;align-items:center}
+.card .row-label:first-of-type{margin-top:6px}
+.card button.big{margin-top:10px}
+details.card summary{cursor:pointer;font:700 19px "IM Fell English",Georgia,serif;color:#8a1c14;list-style:none;display:flex;justify-content:space-between;align-items:center}
+details.card summary::-webkit-details-marker{display:none}
+details.card summary::after{content:"";width:10px;height:10px;border-right:3px solid #8a1c14;border-bottom:3px solid #8a1c14;transform:rotate(45deg);transition:transform .2s;margin-right:6px}
+details.card[open] summary::after{transform:rotate(-135deg)}
+.card.foot{background:none;border:none;box-shadow:none;padding:0}
+.seg button{transition:background .15s,color .15s}
+.opts label{font-weight:400;font-size:16px;line-height:1.3}
+input[type=checkbox]{width:20px;height:20px;accent-color:#8a1c14;flex:0 0 auto}
+@media(min-width:620px){#hud .bar .btns button{height:60px}#log{width:180px}}
+/* v1.1 finomítás: krónika vízszintes szalag a körjelző alatt (nem takarja a táblát), vezényszó lejjebb */
+#log{left:50%;right:auto;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 100px);width:min(92%,560px);max-height:none;flex-direction:row;align-items:center;gap:8px;padding:4px 10px;border-radius:8px}
+#log h3{margin:0;font-size:15px;flex:0 0 auto}
+#log ol{display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;padding:0;list-style:none;counter-reset:mv;font-size:14px;scrollbar-width:none}
+#log ol::-webkit-scrollbar{display:none}
+#log li{counter-increment:mv;flex:0 0 auto}#log li::before{content:counter(mv) ".";color:#8a5a2b;margin-right:3px}
+#log li span{min-width:0;margin-right:4px}
+#cmd{top:calc(env(safe-area-inset-top) + 142px);font-size:clamp(15px,4.2vw,21px);padding:6px 18px}
+#hud.moreOpen #hint{display:none}
+#hud .bar .btns.more{display:none;grid-template-columns:repeat(5,1fr)}#hud.moreOpen .bar .btns.more{display:grid}
+#hud .bar .btns.more button{max-width:none}
+.join select{flex:0 0 47%;font-size:17px!important;padding:9px 6px}
+#todSeg button{font-size:14.5px;padding:8px 4px}
+
+/* ===== v1.3: natív alkalmazás-érzés ===== */
+html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+input,textarea,select{-webkit-user-select:text;user-select:text}
+button,.seg button,summary{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+img,svg{-webkit-user-drag:none}
+/* indítóképernyő */
+#splash{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 40%,#3a2614 0,#1c1310 60%,#0d0806 100%);transition:opacity .5s ease,transform .5s ease}
+#splash.gone{opacity:0;transform:scale(1.04)}
+#splash .sp-in{text-align:center;animation:pop .6s cubic-bezier(.2,1.4,.4,1)}
+#splash .logo{font-size:clamp(42px,12vw,64px);color:#e8c258;text-shadow:0 3px 0 #000,0 0 30px rgba(232,194,88,.35)}
+#splash .logo .drop{color:#fff6d8}
+.sp-sub{font:italic 700 20px "IM Fell English",Georgia,serif;color:#e9dcb8;margin:6px 0 26px;letter-spacing:1px}
+.sp-bar{width:min(240px,64vw);height:10px;margin:0 auto;border:2px solid #c9a03a;border-radius:8px;background:rgba(0,0,0,.5);overflow:hidden;box-shadow:0 0 12px rgba(201,160,58,.35)}
+.sp-bar i{display:block;height:100%;width:5%;background:linear-gradient(90deg,#8a1c14,#e8c258);transition:width .4s ease}
+.sp-note{margin-top:12px;font:16px "IM Fell English",Georgia,serif;color:#c8b98e;min-height:1.3em}
+/* képernyő-átmenetek */
+.screen{animation:scr .28s ease-out}@keyframes scr{from{opacity:0}to{opacity:1}}
+#hud:not(.hidden) .bottom{animation:slideUp .35s cubic-bezier(.2,1,.3,1)}@keyframes slideUp{from{transform:translateY(60px);opacity:0}to{transform:none;opacity:1}}
+#hud:not(.hidden) .plate.top{animation:slideDown .35s cubic-bezier(.2,1,.3,1)}@keyframes slideDown{from{transform:translateY(-40px);opacity:0}to{transform:none;opacity:1}}
+/* gombnyomás: natív „rugós” visszajelzés */
+#hud .bar .btns button{transition:transform .08s ease,filter .12s}
+#hud .bar .btns button:active{transform:scale(.92)!important;filter:brightness(.92)}
+
+/* ===== v1.3.1: olvasható logó – a díszes P iniciálé marad, a szó Pirata One (olvasható gótikus) ===== */
+.logo{align-items:center;gap:3px}
+.logo .word{font-family:"Pirata One","IM Fell English",Georgia,serif;font-weight:400;font-size:.9em;letter-spacing:.03em;line-height:1;color:#8a1c14;
+  text-shadow:0 1px 0 rgba(255,240,190,.95),0 2px 0 rgba(90,20,10,.25);padding-top:.08em}
+.logo .drop{font-family:"UnifrakturCook",serif;line-height:1}
+#splash .logo .word{color:#e8c258;text-shadow:0 2px 0 #000,0 0 22px rgba(232,194,88,.35)}
+#resTitle .word{font-size:1em}
+#log h3{font:400 17px "Pirata One",Georgia,serif;letter-spacing:.04em}
+#promoBtns button{font:400 24px/1.1 "Pirata One",Georgia,serif!important}
+.card h2{font-family:"Pirata One",Georgia,serif;font-weight:400;font-size:22px;letter-spacing:.03em}
+details.card summary{font-family:"Pirata One",Georgia,serif;font-weight:400;font-size:22px;letter-spacing:.03em}
+#weatherSeg button{font-size:14px;padding:8px 2px}
+
+/* ===== v1.4.1: fekvő, alacsony képernyő – a parancssáv jobb oldali oszlopban, a jelzések bal oldalt, semmi nem takarja a táblát ===== */
+@media (orientation:landscape) and (max-height:560px){
+  #hud .bottom{left:auto;right:calc(env(safe-area-inset-right) + 26px);top:calc(env(safe-area-inset-top) + 8px);bottom:auto;width:min(22vw,200px);gap:6px}
+  #hud .bottom .plate{align-self:stretch;font-size:15px;padding:5px 10px}
+  #hud .bar .btns.main{display:grid;grid-template-columns:repeat(2,1fr)}
+  #hud .bar .btns button{max-width:none;height:46px}
+  #hud.moreOpen .bar .btns.more{grid-template-columns:repeat(2,1fr)}
+  #hud .plate.top{font-size:15px;padding:5px 10px;margin-top:8px}
+  #turnBadge{left:calc(env(safe-area-inset-left) + 26px)!important;transform:none!important;top:calc(env(safe-area-inset-top) + 56px)!important;font-size:14px;max-width:24vw;white-space:normal}
+  #hint{left:calc(env(safe-area-inset-left) + 26px)!important;right:auto!important;bottom:calc(env(safe-area-inset-bottom) + 10px)!important;transform:none!important;max-width:24vw;font-size:13px}
+  #hud.moreOpen #hint{display:block}
+  #log{left:calc(env(safe-area-inset-left) + 26px);transform:none;top:calc(env(safe-area-inset-top) + 104px);width:24vw;flex-direction:column;align-items:flex-start}
+  #log ol{flex-wrap:wrap;white-space:normal;max-height:40vh;overflow-y:auto}
+  #cmd{top:auto;bottom:calc(env(safe-area-inset-bottom) + 8px);font-size:15px;max-width:44vw}
+}
+
+/* ===== v1.5: fából, paraszti kivitelű menü (gyalult deszka, kovácsoltvas, kiszögezett pergamen-hirdetmények) ===== */
+:root{
+  --grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='480' height='480'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.006 0.22' numOctaves='4' seed='11'/><feColorMatrix values='0 0 0 0 0.16  0 0 0 0 0.08  0 0 0 0 0.02  0 0 0 0.75 -0.1'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+  --paper:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='p'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='3'/><feColorMatrix values='0 0 0 0 0.45  0 0 0 0 0.3  0 0 0 0 0.1  0 0 0 0.18 0'/></filter><rect width='100%' height='100%' filter='url(%23p)'/></svg>");
+  --wood-d:#2a1608;
+}
+.screen .panel{position:relative;border:none;border-image:none;border-radius:12px;padding:18px 16px 20px;margin:12px;
+  background:var(--grain),
+    repeating-linear-gradient(180deg,rgba(0,0,0,0) 0 86px,rgba(25,10,2,.55) 86px 88px,rgba(255,215,160,.16) 88px 89px),
+    radial-gradient(ellipse at 50% 0%,rgba(255,200,120,.28),rgba(0,0,0,0) 60%),
+    linear-gradient(90deg,#7a4a24 0%,#9a6436 22%,#86542c 48%,#a06a3a 74%,#7a4824 100%);
+  box-shadow:0 0 0 10px #4a2812,0 0 0 12px #1a0c04,0 0 0 13px rgba(255,210,150,.25),0 24px 60px rgba(0,0,0,.75),inset 0 0 70px rgba(20,8,0,.6),inset 0 2px 0 rgba(255,220,170,.25)}
+.screen .panel::before{content:"";position:absolute;inset:0;pointer-events:none;border-radius:12px;
+  background:
+    radial-gradient(circle at 18px 18px,#d6d0c4 0 2px,#4e4842 3.5px,#1e1a16 5px,transparent 6px),
+    radial-gradient(circle at calc(100% - 18px) 18px,#d6d0c4 0 2px,#4e4842 3.5px,#1e1a16 5px,transparent 6px),
+    linear-gradient(90deg,#2b2622,#5a534c 40%,#2b2622) 0 0/46px 10px no-repeat,
+    linear-gradient(180deg,#2b2622,#5a534c 40%,#2b2622) 0 0/10px 46px no-repeat,
+    linear-gradient(90deg,#2b2622,#5a534c 60%,#2b2622) 100% 0/46px 10px no-repeat,
+    linear-gradient(180deg,#2b2622,#5a534c 40%,#2b2622) 100% 0/10px 46px no-repeat;
+  filter:drop-shadow(0 2px 2px rgba(0,0,0,.6))}
+/* felirat: beégetett, faragott hatás */
+.screen .panel .logo .word,#resTitle .word{color:#f6e3b4;text-shadow:0 -1px 0 rgba(0,0,0,.65),0 2px 0 rgba(40,15,0,.85),0 0 18px rgba(255,190,90,.25)}
+.screen .panel>.sub,.screen .panel>.note,.screen .panel .wait,#lobby .note{color:#f3dfae;text-shadow:0 1px 2px rgba(0,0,0,.8)}
+/* kiszögezett pergamen-hirdetmények */
+.screen .card{position:relative;border:none;border-radius:3px;padding:14px 14px 14px;margin:16px 4px;
+  background:var(--paper),radial-gradient(ellipse at 30% 15%,#fff8df 0,rgba(255,248,223,0) 60%),linear-gradient(180deg,#f3e2b6,#e2c88e);
+  box-shadow:0 1px 0 rgba(255,255,255,.4) inset,inset 0 0 28px rgba(150,95,30,.38),0 7px 14px rgba(0,0,0,.5),0 2px 3px rgba(0,0,0,.4)}
+.screen .card:nth-of-type(odd){transform:rotate(-.5deg)}.screen .card:nth-of-type(even){transform:rotate(.45deg)}
+.screen .card::before,.screen .card::after{content:"";position:absolute;top:7px;width:11px;height:11px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#e8e2d6 0 1.5px,#6a645c 3px,#2a2622 5.5px);box-shadow:0 2px 2px rgba(0,0,0,.55)}
+.screen .card::before{left:8px}.screen .card::after{right:8px}
+.screen .card.foot{background:none;box-shadow:none;transform:none;padding:0}.screen .card.foot::before,.screen .card.foot::after{display:none}
+.screen .card h2,.screen details.card summary{color:#7a1a10;text-shadow:0 1px 0 rgba(255,250,230,.8)}
+/* deszkagombok vasszeggel, beégetett felirattal */
+.screen button.big{color:#fbe9c0;font-weight:700;text-shadow:0 -1px 0 rgba(0,0,0,.7),0 1px 0 rgba(255,220,160,.2);border:2px solid var(--wood-d);outline:none;border-radius:7px;
+  background:var(--grain),linear-gradient(180deg,#a26b38 0%,#8a5528 45%,#6c3f1c 100%);
+  box-shadow:inset 0 2px 0 rgba(255,215,160,.38),inset 0 -3px 0 rgba(0,0,0,.35),0 4px 0 var(--wood-d),0 7px 12px rgba(0,0,0,.45)}
+.screen button.big.alt{color:#2a1608;text-shadow:0 1px 0 rgba(255,240,210,.55);background:var(--grain),linear-gradient(180deg,#c9a878,#a8875a 55%,#8c6c44)}
+.screen button.big::before,.screen button.big::after{width:9px;height:9px;margin-top:-4.5px;transform:none;border:none;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#e8e2d6 0 1.2px,#6a645c 2.6px,#1e1a16 4.5px);box-shadow:0 1px 1px rgba(0,0,0,.6)}
+.screen button.big:active{transform:translateY(3px)!important;box-shadow:inset 0 2px 0 rgba(255,215,160,.25),inset 0 -2px 0 rgba(0,0,0,.35),0 1px 0 var(--wood-d),0 2px 5px rgba(0,0,0,.4)}
+@media(hover:hover){.screen button.big:hover{filter:brightness(1.1)}}
+.screen button.big svg.ic{background:radial-gradient(circle,#fbe9c0 0 60%,rgba(251,233,192,0) 72%);border-radius:50%;padding:1px}
+/* fa választók: a kiválasztott sötétre égetve */
+.screen .seg{border:2px solid var(--wood-d);border-radius:7px;overflow:hidden;box-shadow:inset 0 2px 5px rgba(0,0,0,.35),0 1px 0 rgba(255,240,210,.5);
+  background:var(--grain),linear-gradient(180deg,#d8b886,#b8935e)}
+.screen .seg button{background:transparent;color:#2a1608;border-right:1px solid rgba(42,22,8,.55);font-weight:700;text-shadow:0 1px 0 rgba(255,240,210,.5)}
+.screen .seg button.on{background:var(--grain),linear-gradient(180deg,#3a1e0c,#5a3216);color:#fbe9c0;text-shadow:0 -1px 0 #000;box-shadow:inset 0 3px 6px rgba(0,0,0,.6)}
+/* fába vájt pergamen mezők */
+.screen input:not([type=checkbox]),.screen select{background:linear-gradient(180deg,#efe0bc,#f8edd2)!important;border:2px solid #4a2812!important;border-radius:5px!important;
+  box-shadow:inset 0 3px 6px rgba(60,30,5,.35),0 1px 0 rgba(255,245,220,.6)!important;color:#2a1608!important}
+/* festett fakorongok a seregszínhez */
+.screen .swatches button{box-shadow:0 0 0 3px #6e4220,0 0 0 5px var(--wood-d),0 3px 6px rgba(0,0,0,.5),inset 0 -4px 6px rgba(0,0,0,.25),inset 0 3px 4px rgba(255,255,255,.35)}
+.screen .swatches button.on{outline:3px solid #f0c75a;outline-offset:5px}
+.screen .opts label{color:#2a1608}
+.screen .rule{background:radial-gradient(circle,#2a1608 0 2px,transparent 3px) center/16px 10px repeat-x}
+#qrCanvas{outline-color:#2a1608}
+.screen .card{padding-top:22px}
