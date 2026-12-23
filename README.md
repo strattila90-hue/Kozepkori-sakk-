@@ -22,6 +22,9 @@ Fehér · Fekete · Vörös · Arany (mindenki a sajátját választja; azonos v
 - A győztes királyát megkoronázzák; a vesztes seregét **sárkány** elégeti, **hóhér** lefejezi, vagy egymást **nyakon szúrják**.
 - Döntetlennél a **Fekete Halál** visz el mindenkit.
 
+## v1.5.2 – hibajavítás
+- **Javítva:** frissítéskor (magától és a „Betöltöm!” gombra is) az ugyanazon a címen lévő többi app offline példánya is törlődött. Most már csak a játék saját tárolt fájljait törli.
+
 ## v1.5.1 – hibajavítás
 - **Javítva:** ha a tárolt seregszín ismeretlen volt (sérült tárhely, vagy egy régebbi/újabb verzió más színnevet mentett), a menü és a csata hibával állt meg („Cannot read properties of undefined (reading 'id')”). Most ilyenkor a fehér sereg az alapértelmezett. Új füstteszt: „Sérült / régi mentés”.
 
