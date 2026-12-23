@@ -32,13 +32,13 @@
       for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) g.fillRect(off + c * px, off + r * px, px, px);
     } catch (e) { console.warn('QR', e); }
   }
-  const APP_V = '0.9.7'; let deferredInstall = null, swReg = null, newWorker = null;
+  const APP_V = '0.9.8'; let deferredInstall = null, swReg = null, newWorker = null;
   const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
   function showUpdateBanner(txt) {
     if ($('updBanner')) return; const d = document.createElement('div'); d.id = 'updBanner'; d.innerHTML = '<span></span><button>Betöltöm!</button>'; d.firstChild.textContent = txt; d.lastChild.onclick = applyUpdate; document.body.appendChild(d);
   }
   async function applyUpdate() {
-    try { if (swReg && swReg.waiting) swReg.waiting.postMessage('skip'); const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); if (swReg) await swReg.unregister(); } catch (e) { /* nincs SW */ }
+    try { if (swReg && swReg.waiting) swReg.waiting.postMessage('skip'); const ks = await caches.keys(); await Promise.all(ks.filter(k => k.startsWith('parasztsakk-')).map(k => caches.delete(k))); if (swReg) await swReg.unregister(); } catch (e) { /* nincs SW */ }
     location.reload();
   }
   async function checkUpdate(manual) {
